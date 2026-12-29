@@ -239,7 +239,6 @@ async function readText(session, number, pdfPage, viewport) {
   if (!session.recognised.has(number)) {
     const distance = () => Math.abs(number - (session === current && view === 'pdf' ? Number(pageInput.value) : number));
     session.recogniser ??= createRecogniser(busy => {
-      session.recognising = busy;
       if (current === session) showStatus(busy ? 'Recognising scanned text…' : '');
     });
     session.recognised.set(number, session.recogniser.read(pdfPage, viewport, distance).catch(() => {
@@ -252,31 +251,35 @@ async function readText(session, number, pdfPage, viewport) {
   return session.recognised.get(number);
 }
 
-// Pages without text are left out. A PDF where that is every page is not accepted.
-function leaveOut(session, number) {
-  if (session.unread.has(number) || session.leftOut.has(number)) return;
-  session.leftOut.add(number);
-  if (session.leftOut.size === session.pdf.numPages) {
+// Pages without text stay in place under a notice and do not respond to taps.
+// A PDF where that is every page is not accepted.
+function markNoText(session, number) {
+  if (current !== session || session.unread.has(number) || session.noText.has(number)) return;
+  session.noText.add(number);
+  if (session.noText.size === session.pdf.numPages) {
     closeDocument();
     showStatus('This PDF has no readable text, so it can’t be opened here.', 8000);
     return;
   }
-  const { element } = session.pages[number - 1];
-  const bounds = element.getBoundingClientRect();
-  const above = view === 'pdf' && bounds.bottom <= stage.getBoundingClientRect().top;
-  const gap = parseFloat(getComputedStyle(pages).rowGap) || 0;
-  element.hidden = true;
-  if (above) stage.scrollTop -= bounds.height + gap;
-  release(session.pages[number - 1]);
-  updatePageNumber();
-  // Say so once things are quiet, naming every page skipped so far.
-  clearTimeout(session.notice);
-  session.notice = setTimeout(() => {
-    if (current !== session || session.recognising) return;
-    const count = session.leftOut.size;
-    showStatus(count === 1 ? `Page ${[...session.leftOut][0]} has no text, so it was left out.`
-      : `${count} pages have no text, so they were left out.`, 5000);
-  }, 400);
+  const notice = document.createElement('div');
+  notice.className = 'no-text';
+  notice.append(noTextLabel());
+  session.pages[number - 1].element.append(notice);
+
+  // Until some text turns up, keep looking, in case the whole PDF has none.
+  if ([...session.regions.values()].some(regions => regions.length)) return;
+  const next = session.pages.find(page => !session.regions.has(page.number) && !session.unread.has(page.number));
+  if (next) {
+    readRegions(session, next.number).then(regions => {
+      if (!regions.length) markNoText(session, next.number);
+    }, () => {});
+  }
+}
+
+function noTextLabel() {
+  const label = document.createElement('p');
+  label.textContent = 'No text detected on this page';
+  return label;
 }
 
 async function readRegions(session, number) {
@@ -322,7 +325,7 @@ async function loadPage(session, page) {
   surface.append(page.shades, textLayer);
   session.regions.set(page.number, regions);
   if (!regions.length) {
-    leaveOut(session, page.number);
+    markNoText(session, page.number);
     return;
   }
   installLayoutFocus(session, page, regions);
@@ -508,13 +511,14 @@ async function renderTextPages(session) {
         regions.forEach((region, index) => addTextParagraph(session, section, number, index, region, bodySize));
         if (current !== session) return;
         if (!regions.length) {
-          leaveOut(session, number);
+          markNoText(session, number);
           if (current !== session) return;
-          if (session.leftOut.has(number)) {
-            session.nextTextPage++;
-            continue;
+          if (session.noText.has(number)) {
+            section.classList.add('no-text');
+            section.append(noTextLabel());
+          } else {
+            pageMessage(section, `The text on page ${number} could not be read.`);
           }
-          pageMessage(section, `The text on page ${number} could not be read.`);
         }
       } catch {
         pageMessage(section, `The text on page ${number} could not be read.`);
@@ -561,9 +565,7 @@ function findSpot(session) {
   if (stage.scrollTop < 8) return null;
   // The first visible paragraph may be on the next page when a page break is near the top.
   const page = currentPage(frame.top + 8);
-  for (let number = page, seen = 0; number <= session.pdf.numPages && seen < 2; number++) {
-    if (session.leftOut.has(number)) continue;
-    seen++;
+  for (let number = page; number <= Math.min(page + 1, session.pdf.numPages); number++) {
     const count = session.regions.get(number)?.length ?? 0;
     for (let index = 0; index < count; index++) {
       const spot = spotAt(number, index);
@@ -612,7 +614,7 @@ function setView(next, keepPlace = true) {
 /* ---------- Page number ---------- */
 
 function pageElements() {
-  return view === 'pdf' ? pages.querySelectorAll('.pdf-page:not([hidden])') : textPages.querySelectorAll('.text-page');
+  return view === 'pdf' ? pages.children : textPages.querySelectorAll('.text-page');
 }
 
 function currentPage(y) {
@@ -932,7 +934,7 @@ async function openFile(file) {
     showStatus('That isn’t a PDF. Choose a PDF file.', 5000);
     return;
   }
-  const session = { pages: [], regions: new Map(), recognised: new Map(), unread: new Set(), leftOut: new Set(), blocks: { pdf: new Map(), text: new Map() }, nextTextPage: 1 };
+  const session = { pages: [], regions: new Map(), recognised: new Map(), unread: new Set(), noText: new Set(), blocks: { pdf: new Map(), text: new Map() }, nextTextPage: 1 };
   opening = session;
   showStatus('Opening…');
   try {
@@ -1090,6 +1092,7 @@ stage.addEventListener('click', event => {
     selection?.removeAllRanges();
     return;
   }
+  if (event.target.closest('.no-text')) return;
   focusBeforeClick = current.focus;
 
   if (view === 'text') {
