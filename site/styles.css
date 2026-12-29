@@ -55,14 +55,23 @@ button { cursor: pointer; touch-action: manipulation; }
   text-align: center;
 }
 .welcome h1 {
-  margin: 0;
-  font-size: clamp(3rem, 9vw, 6.5rem);
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: -.045em;
+  max-width: 13em;
+  margin: 0 0 40px;
+  font-size: clamp(2.2rem, 5.2vw, 4.2rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -.035em;
+  text-wrap: balance;
 }
-.lede { max-width: 30em; margin: 24px 0 36px; font-size: 1.2rem; color: var(--muted); text-wrap: balance; }
-.note { margin: 18px 0 0; font-size: .9rem; color: var(--muted); }
+.name {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 24px;
+  margin: 0;
+  line-height: var(--control);
+  font-weight: 550;
+}
+.note { max-width: 34em; margin: 20px 0 0; text-wrap: balance; font-size: .9rem; color: var(--muted); }
 .primary {
   min-height: 52px;
   padding: 0 28px;
