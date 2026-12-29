@@ -96,12 +96,15 @@ function layOut(blocks, scale, viewport) {
 
     let text = '';
     const heights = [];
+    const textLines = [];
     for (const line of lines) {
       const top = Math.min(...line.words.map(word => word.bbox.y0)) / scale;
       const height = Math.max(...line.words.map(word => word.bbox.y1)) / scale - top;
       heights.push(height);
       const lineText = line.words.map(word => word.text).join(' ');
       text = text ? joinLines(text, lineText) : lineText;
+      const pieces = Object.assign([], { top, bottom: top + height });
+      textLines.push(pieces);
       // One invisible word at a time, stretched to sit exactly over the scan.
       line.words.forEach((word, index) => {
         const span = document.createElement('span');
@@ -111,9 +114,9 @@ function layOut(blocks, scale, viewport) {
         pen.font = `${height}px sans-serif`;
         const stretch = (next - word.bbox.x0) / scale / pen.measureText(span.textContent).width;
         span.style.cssText = `left:${word.bbox.x0 / scale}px;top:${top}px;font:${height}px/1 sans-serif;transform:scaleX(${stretch})`;
+        pieces.push({ element: span, space: false });
         textLayer.append(span);
       });
-      textLayer.append(document.createElement('br'));
     }
 
     heights.sort((a, b) => a - b);
@@ -124,6 +127,7 @@ function layOut(blocks, scale, viewport) {
       bottom: Math.min(viewport.height, Math.max(...words.map(word => word.bbox.y1)) / scale + 3),
       size: heights[heights.length >> 1],
       text,
+      lines: textLines,
     });
   }
   return { textLayer, regions };

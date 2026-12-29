@@ -1,6 +1,7 @@
 import { getDocument, GlobalWorkerOptions, OPS, TextLayer } from './vendor/build/pdf.min.mjs';
 import { findParagraphs } from './paragraphs.mjs';
 import { createRecogniser } from './ocr.mjs';
+import { caretAt, groupText, nearestRegion, select, selectedText, selectRegion, selectWord } from './selection.mjs';
 import { findImages, sampleTone } from './tones.mjs';
 
 const vendor = new URL('./vendor/', import.meta.url);
@@ -97,6 +98,7 @@ async function moveFocus(direction) {
     index = direction > 0 ? 0 : regions.length - 1;
   }
   if (current !== session || !session.focus) return;
+  document.getSelection()?.removeAllRanges();
   setFocus({ page, index });
   const bounds = blockBounds(session, page, index);
   if (!bounds) return;
@@ -158,7 +160,7 @@ function updateShades(session) {
   }
 }
 
-function installLayoutFocus(session, page, regions) {
+function installLayoutFocus(session, page, regions, groups) {
   regions.forEach((region, index) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -172,6 +174,7 @@ function installLayoutFocus(session, page, regions) {
     });
     page.surface.append(button);
     registerBlock(session, 'pdf', page.number, index, button, focused => {
+      groups[index].classList.toggle('is-active', focused);
       button.setAttribute('aria-pressed', String(focused));
     });
   });
@@ -286,6 +289,8 @@ async function readRegions(session, number) {
   if (!session.regions.has(number)) {
     const pdfPage = await session.pdf.getPage(number);
     const { regions } = await readText(session, number, pdfPage, surfaceViewport(pdfPage));
+    // The pieces belong to a text layer this view does not use. Recognised pages share theirs.
+    if (!session.recognised.has(number)) for (const region of regions) delete region.lines;
     session.regions.set(number, regions);
   }
   return session.regions.get(number);
@@ -328,7 +333,7 @@ async function loadPage(session, page) {
     markNoText(session, page.number);
     return;
   }
-  installLayoutFocus(session, page, regions);
+  installLayoutFocus(session, page, regions, groupText(textLayer, regions));
   updateShades(session);
 }
 
@@ -1067,7 +1072,6 @@ function blockFor(element) {
 }
 
 let press;
-let focusBeforeClick;
 stage.addEventListener('pointerdown', event => {
   if (current) current.spot = null;
   press = { x: event.clientX, y: event.clientY, type: event.pointerType, time: performance.now(),
@@ -1081,9 +1085,10 @@ stage.addEventListener('click', event => {
   if (!current || dragged || held) return;
   const selection = document.getSelection();
   if (selection?.type === 'Range' && stage.contains(selection.anchorNode) && !(hadSelection && event.detail < 2)) {
-    // Double-clicking a word selects it. Undo the focus change its first click made.
-    if (event.detail === 2 && !hadSelection && current.focus?.key !== focusBeforeClick?.key) {
-      setFocus(focusBeforeClick ?? null);
+    // Double-clicking selects a word. Its paragraph ends up focused, whatever the first click did.
+    if (event.detail === 2) {
+      const block = blockAt(event);
+      if (block && current.focus?.key !== blockKey(block.page, block.index)) setFocus(block);
     }
     return;
   }
@@ -1093,23 +1098,97 @@ stage.addEventListener('click', event => {
     return;
   }
   if (event.target.closest('.no-text')) return;
-  focusBeforeClick = current.focus;
 
-  if (view === 'text') {
-    const paragraph = event.target.closest('.text-paragraph');
-    setFocus(paragraph && blockFor(paragraph));
-    return;
-  }
-  const element = event.target.closest('.pdf-page');
-  if (!element) return setFocus(null);
-  const page = Number(element.dataset.page);
+  setFocus(blockAt(event));
+});
+
+function pagePoint(element, { clientX, clientY }) {
   const bounds = element.getBoundingClientRect();
   const scale = bounds.width / SURFACE_WIDTH;
-  const x = (event.clientX - bounds.left) / scale;
-  const y = (event.clientY - bounds.top) / scale;
+  return { x: (clientX - bounds.left) / scale, y: (clientY - bounds.top) / scale };
+}
+
+function blockAt(event) {
+  if (view === 'text') {
+    const paragraph = event.target.closest('.text-paragraph');
+    return paragraph && blockFor(paragraph);
+  }
+  const element = event.target.closest('.pdf-page');
+  if (!element) return null;
+  const page = Number(element.dataset.page);
+  const { x, y } = pagePoint(element, event);
   const index = (current.regions.get(page) ?? []).findIndex(region =>
     x >= region.x && x <= region.right && y >= region.y && y <= region.bottom);
-  setFocus(index < 0 ? null : { page, index });
+  return index < 0 ? null : { page, index };
+}
+
+/* ---------- Selecting text on PDF pages ---------- */
+
+// While a paragraph is focused, only its text can be selected.
+function caretFor(event, block) {
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.pdf-page');
+  const page = current.focus || !target ? block.page : Number(target.dataset.page);
+  const regions = current.regions.get(page);
+  if (!regions?.length || !regions[0].lines) return null;
+  const { x, y } = pagePoint(current.pages[page - 1].element, event);
+  const region = regions[current.focus ? block.index : nearestRegion(regions, x, y)];
+  return caretAt(region, x, y, event.clientX);
+}
+
+stage.addEventListener('mousedown', event => {
+  if (view !== 'pdf' || event.button || press?.type === 'touch' || !event.target.closest('.pdf-page')) return;
+  event.preventDefault();
+  if (document.activeElement !== stage) stage.focus({ preventScroll: true });
+  document.getSelection().removeAllRanges();
+  const block = blockAt(event);
+  if (!block || (current.focus && current.focus.key !== blockKey(block.page, block.index))) return;
+  const start = caretFor(event, block);
+  if (!start) return;
+  if (event.detail === 2) selectWord(start);
+  if (event.detail > 2) selectRegion(current.regions.get(block.page)[block.index]);
+  if (event.detail > 1) return;
+
+  const session = current;
+  let last = event;
+  let dragging = false;
+  let frame;
+  const extend = () => {
+    const end = current === session && caretFor(last, block);
+    if (end) select(start, end);
+  };
+  // Keep scrolling while the pointer is held past the top or bottom edge.
+  const scroll = () => {
+    const bounds = stage.getBoundingClientRect();
+    const past = last.clientY < bounds.top ? last.clientY - bounds.top : Math.max(0, last.clientY - bounds.bottom + 1);
+    if (past && current === session) {
+      stage.scrollTop += clamp(past / 3, -24, 24);
+      extend();
+    }
+    frame = requestAnimationFrame(scroll);
+  };
+  const move = next => {
+    if (!next.buttons) return stop();
+    last = next;
+    if (!dragging && Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) < 4) return;
+    if (!dragging) frame = requestAnimationFrame(scroll);
+    dragging = true;
+    extend();
+  };
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    document.removeEventListener('mousemove', move);
+    document.removeEventListener('mouseup', stop);
+  };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', stop);
+});
+
+document.addEventListener('copy', event => {
+  if (!current || view !== 'pdf' || event.target.matches?.('input')) return;
+  const text = selectedText(pages);
+  if (!text) return;
+  event.clipboardData.setData('text/plain', text);
+  event.preventDefault();
 });
 
 let dragDepth = 0;

@@ -276,6 +276,14 @@ button { cursor: pointer; touch-action: manipulation; }
 .pdf-surface .textLayer { z-index: 1; }
 .pdf-surface .textLayer ::selection, .text-paragraph::selection { background: #7fa7e066; }
 
+/* Only the focused paragraph's text can be selected. */
+.pages.is-focused .paragraph:not(.is-active) > span,
+.text-pages.is-focused .text-paragraph:not(.is-active) {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
 .shades, .shade, .shade > span, .focus-target { position: absolute; pointer-events: none; }
 .shades, .shade { inset: 0; }
 .shades { isolation: isolate; opacity: 0; transition: opacity var(--fade) ease; }
