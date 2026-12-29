@@ -12,6 +12,11 @@ const SURFACE_WIDTH = 900;
 const CSS_PX_PER_POINT = 96 / 72;
 const MAX_CANVAS_PIXELS = 8e6;
 
+// Limits that keep a huge or hostile PDF from freezing the browser.
+const MAX_PAGES = 100;
+const MAX_FILE_MB = 50;
+const MAX_IMAGE_PIXELS = 1e8;
+
 const $ = selector => document.querySelector(selector);
 const fileInput = $('#file-input');
 const openButton = $('#open-file');
@@ -939,6 +944,10 @@ async function openFile(file) {
     showStatus('That isn’t a PDF. Choose a PDF file.', 5000);
     return;
   }
+  if (file.size > MAX_FILE_MB * 1024 * 1024) {
+    showStatus(`This PDF is too big. The limit is ${MAX_FILE_MB} MB.`, 7000);
+    return;
+  }
   const session = { pages: [], regions: new Map(), recognised: new Map(), unread: new Set(), noText: new Set(), blocks: { pdf: new Map(), text: new Map() }, nextTextPage: 1 };
   opening = session;
   showStatus('Opening…');
@@ -951,8 +960,17 @@ async function openFile(file) {
       wasmUrl: new URL('wasm/', vendor).href,
       iccUrl: new URL('iccs/', vendor).href,
       isEvalSupported: false,
+      maxImageSize: MAX_IMAGE_PIXELS,
     });
     session.pdf = await session.task.promise;
+    if (session.pdf.numPages > MAX_PAGES) {
+      const { numPages } = session.pdf;
+      session.task.destroy().catch(() => {});
+      if (opening !== session) return;
+      opening = null;
+      showStatus(`This PDF has ${numPages} pages. The limit is ${MAX_PAGES}.`, 7000);
+      return;
+    }
     const firstPage = await session.pdf.getPage(1);
     if (opening !== session) {
       session.task.destroy().catch(() => {});

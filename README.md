@@ -36,7 +36,7 @@ The reader uses embedded PDF text and estimates paragraph boundaries from line p
 
 Scanned pages are read with on-device text recognition (Tesseract, English). The engine is about 7 MB and is fetched from the site itself the first time a scan needs it. Handwriting and decorative fonts may not be recognised.
 
-Pages without text are marked “No text detected” and do not respond to taps. A PDF with no readable text on any page is not opened. Open an unlocked copy of a password-protected PDF.
+Pages without text are marked “No text detected” and do not respond to taps. A PDF with no readable text on any page is not opened. Open an unlocked copy of a password-protected PDF. PDFs can have up to 100 pages and be up to 50 MB.
 
 ## Publishing
 
