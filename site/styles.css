@@ -1,0 +1,346 @@
+:root {
+  color-scheme: light;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  --ink: #16150f;
+  --muted: #6d6a63;
+  --tint: 0 0 0;
+  --raised: #fff;
+  --fade: 240ms;
+  --control: 32px;
+  --page-gap: 16px;
+}
+
+:root, [data-theme="neutral"] { --paper: #faf9f6; --surround: #e9e7e2; --dot: #e3e0d9; }
+[data-theme="white"] { --paper: #fff; --surround: #ebebed; --dot: #fff; }
+[data-theme="cream"] { --paper: #fcf3e0; --surround: #eee1c8; --dot: #f6dfb2; }
+[data-theme="sage"] { --paper: #eef4ea; --surround: #d7e1d1; --dot: #c5d9bb; }
+[data-theme="blue"] { --paper: #edf3fb; --surround: #d3deec; --dot: #bcd2ee; }
+
+/* Dark mode. Each colour has a dark counterpart. */
+:root[data-dark] {
+  color-scheme: dark;
+  --ink: #eceae4;
+  --muted: #a19e96;
+  --tint: 255 255 255;
+  --raised: #57544e;
+  --paper: #1c1b19;
+  --surround: #100f0e;
+}
+:root[data-dark][data-theme="white"] { --paper: #000; --surround: #161617; }
+:root[data-dark][data-theme="cream"] { --paper: #251d11; --surround: #151009; }
+:root[data-dark][data-theme="sage"] { --paper: #17211a; --surround: #0c130e; }
+:root[data-dark][data-theme="blue"] { --paper: #141d2a; --surround: #0a1018; }
+[data-dark] .swatches [data-theme="neutral"] { --dot: #45423d; }
+[data-dark] .swatches [data-theme="white"] { --dot: #000; }
+[data-dark] .swatches [data-theme="cream"] { --dot: #6b5128; }
+[data-dark] .swatches [data-theme="sage"] { --dot: #365a40; }
+[data-dark] .swatches [data-theme="blue"] { --dot: #2f4f80; }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--paper); -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Home */
+.welcome {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 32px 24px 9vh;
+  text-align: center;
+}
+.welcome h1 {
+  margin: 0;
+  font-size: clamp(3rem, 9vw, 6.5rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -.045em;
+}
+.lede { max-width: 30em; margin: 24px 0 36px; font-size: 1.2rem; color: var(--muted); text-wrap: balance; }
+.note { margin: 18px 0 0; font-size: .9rem; color: var(--muted); }
+.primary {
+  min-height: 52px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1.05rem;
+  font-weight: 500;
+  transition: background 120ms;
+}
+.primary:hover { background: color-mix(in srgb, var(--ink) 82%, var(--paper)); }
+.welcome .dark-toggle { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 16px; }
+.is-dragging::after {
+  content: "";
+  position: fixed;
+  inset: 10px;
+  z-index: 10;
+  border: 2px dashed var(--ink);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.status {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: .93rem;
+  transform: translateX(-50%);
+}
+
+/* Viewer */
+.reader {
+  height: 100dvh;
+  display: grid;
+  grid-template: "bar" auto "stage" minmax(0, 1fr) / minmax(0, 1fr);
+  touch-action: pan-x pan-y;
+}
+.toolbar {
+  grid-area: bar;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 9px max(12px, env(safe-area-inset-right)) 9px max(12px, env(safe-area-inset-left));
+  background: var(--paper);
+  border-bottom: 1px solid rgb(var(--tint) / 0.1);
+  transition: background var(--fade);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tool-group { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.look-group { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.doc-group { gap: 8px; }
+.doc-group h1 {
+  margin: 0;
+  font-size: .95rem;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+.tool svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.tool:active:enabled { background: rgb(var(--tint) / 0.094); }
+.dark-toggle[aria-pressed="true"] svg { fill: currentColor; }
+.view-group { gap: 8px; }
+.tool:disabled { opacity: .3; cursor: default; }
+.divider { width: 1px; height: 18px; margin: 0 8px; background: rgb(var(--tint) / 0.12); }
+
+.page-jump { display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.page-jump input {
+  width: 3.1em;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgb(var(--tint) / 0.15);
+  border-radius: 7px;
+  background: none;
+  text-align: center;
+}
+.page-jump span { color: var(--muted); }
+
+#size-select {
+  appearance: none;
+  width: 76px;
+  height: var(--control);
+  padding: 0 18px 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%236d6a63' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center / 9px;
+  text-align: center;
+  text-align-last: center;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.segmented { display: flex; padding: 2px; border-radius: 10px; background: rgb(var(--tint) / 0.071); }
+.segmented button {
+  height: calc(var(--control) - 4px);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: .93rem;
+  font-weight: 550;
+  transition: background 140ms, color 140ms;
+}
+.segmented button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgb(var(--tint) / 0.15); }
+
+.swatches { gap: 0; }
+.swatches button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.swatches button::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: inset 0 0 0 1px rgb(var(--tint) / 0.15);
+}
+.swatches button[aria-pressed="true"]::before { outline: 1.5px solid var(--ink); outline-offset: 2px; }
+
+@media (hover: hover) {
+  .tool:hover:enabled, #size-select:hover { background-color: rgb(var(--tint) / 0.051); }
+  .segmented button:hover { color: var(--ink); }
+  .swatches button:hover::before { transform: scale(1.12); }
+}
+
+.stage {
+  grid-area: stage;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: none;
+  outline: none;
+  background: var(--surround);
+  transition: background var(--fade);
+}
+.stage.is-text { background: var(--paper); }
+
+.pages {
+  display: grid;
+  justify-items: center;
+  gap: var(--page-gap);
+  width: max-content;
+  min-width: 100%;
+  padding: var(--page-gap);
+}
+.pdf-page {
+  position: relative;
+  isolation: isolate;
+  width: calc(var(--width) * var(--zoom) * 1px);
+  height: calc(var(--height) * var(--zoom) * 1px);
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px rgb(var(--tint) / .06), 0 2px 10px rgb(0 0 0 / .08);
+  transition: background var(--fade);
+}
+.pdf-surface {
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: var(--paper);
+  transition: background var(--fade);
+  transform: scale(calc(var(--zoom) * var(--fit)));
+  transform-origin: 0 0;
+}
+/* The canvases blend as one layer, so white paper takes on the background colour.
+   Its own GPU layer keeps pinch zoom smooth in Safari. */
+.ink { position: absolute; inset: 0; isolation: isolate; mix-blend-mode: multiply; will-change: transform; }
+.ink canvas, .photos canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.photos { position: absolute; inset: 0; pointer-events: none; }
+/* Dark mode inverts light pages and keeps hues. Pages that are already dark stay as they are,
+   and photos are drawn again above the inverted page in their own colours. */
+[data-dark] .ink { filter: invert(1) hue-rotate(180deg) brightness(.92); mix-blend-mode: screen; }
+[data-dark] .pdf-page[data-tone="dark"] .ink { filter: none; mix-blend-mode: normal; }
+[data-dark] .pdf-page:not([data-tone]) .ink { visibility: hidden; }
+.pdf-surface .textLayer { z-index: 1; }
+.pdf-surface .textLayer ::selection, .text-paragraph::selection { background: #7fa7e066; }
+
+.shades, .shade, .shade > span, .focus-target { position: absolute; pointer-events: none; }
+.shades, .shade { inset: 0; }
+.shades { isolation: isolate; opacity: 0; transition: opacity var(--fade) ease; }
+.pages.is-focused .shades { opacity: .8; }
+.shade { mix-blend-mode: plus-lighter; }
+.shade > span { background: var(--paper); }
+.focus-target { padding: 0; border: 0; background: none; border-radius: 3px; }
+.focus-target:focus-visible { z-index: 2; }
+
+.page-message { margin: 24px; color: var(--muted); }
+.text-measure { position: fixed; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+
+/* A centred column of about 75 characters that widens with the text size. */
+.text-pages {
+  min-height: 100%;
+  padding: clamp(20px, 6vw, 88px) max(12px, (100% - 36em) / 2) 30vh;
+  font: var(--reading-size)/1.6 Georgia, "Times New Roman", serif;
+}
+.text-page + .text-page { margin-top: 1.5em; padding-top: 1em; border-top: 1px solid rgb(var(--tint) / 0.1); }
+.text-paragraph {
+  margin: 0;
+  padding: .5em 10px;
+  border-radius: 6px;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
+  transition: color var(--fade) ease;
+}
+.text-paragraph.is-heading { font-size: calc(var(--heading) * 1em); line-height: 1.25; text-wrap: balance; }
+.text-paragraph:focus-visible { outline-offset: -1px; }
+.text-pages.is-focused .text-paragraph:not(.is-active) { color: color-mix(in srgb, var(--ink) 22%, var(--paper)); }
+.text-pages .page-message { margin: .5em 10px; font: 1rem/1.5 -apple-system, BlinkMacSystemFont, sans-serif; }
+
+@media (pointer: coarse) {
+  :root { --control: 44px; }
+  .swatches button { width: 38px; }
+  .swatches button::before { width: 24px; height: 24px; }
+  .page-jump input { height: 36px; font-size: 16px; }
+  #size-select { font-size: 16px; }
+  .toolbar { padding-block: 4px; }
+}
+@media (max-width: 1080px) {
+  .toolbar { grid-template-columns: minmax(0, 1fr) auto auto; }
+}
+
+/* Phones: title and view on top, size and colour within thumb reach below. */
+@media (max-width: 700px) {
+  :root { --page-gap: 8px; }
+  .reader {
+    grid-template: "doc view view" auto "stage stage stage" minmax(0, 1fr) "size size colour" auto / minmax(0, 1fr) auto auto;
+  }
+  .toolbar, .look-group { display: contents; }
+  .toolbar .tool-group { background: var(--paper); padding: 4px 8px; transition: background var(--fade); }
+  .doc-group { grid-area: doc; border-bottom: 1px solid rgb(var(--tint) / 0.1); }
+  .view-group { grid-area: view; justify-content: flex-end; border-bottom: 1px solid rgb(var(--tint) / 0.1); }
+  .toolbar .size-group, .toolbar .swatches {
+    border-top: 1px solid rgb(var(--tint) / 0.1);
+    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+  }
+  .size-group { grid-area: size; }
+  .toolbar .swatches { grid-area: colour; padding-left: 0; }
+  .swatches button { width: clamp(30px, 9.5vw, 40px); }
+  .page-jump, .divider { display: none; }
+  .segmented button { padding: 0 16px; }
+  .text-pages { padding-block: 14px 40vh; }
+  .status { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 350px) {
+  .toolbar .size-group { padding-inline: 2px 0; gap: 0; }
+  #size-select { width: 70px; }
+  .swatches button { width: 29px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --fade: 0ms; }
+}

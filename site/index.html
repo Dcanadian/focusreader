@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>FocusReader</title>
+  <link rel="icon" href="data:,">
+  <script src="./early.mjs"></script>
+  <link rel="stylesheet" href="./vendor/web/pdf_viewer.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./reader.mjs"></script>
+</head>
+<body>
+  <input id="file-input" type="file" accept=".pdf,application/pdf" hidden>
+
+  <main class="welcome" id="welcome">
+    <button type="button" class="tool dark-toggle" aria-label="Dark mode" title="Dark mode" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 11.6A6.8 6.8 0 0 1 8.4 3.5a6.8 6.8 0 1 0 8.1 8.1z"/></svg></button>
+    <h1>FocusReader</h1>
+    <p class="lede">Open a PDF and tap a paragraph. Everything around it fades back.</p>
+    <button type="button" class="primary" id="open-file">Upload your PDF</button>
+    <p class="note">Or drop one anywhere on this page. It stays on your device.</p>
+  </main>
+
+  <main class="reader" id="reader" hidden>
+    <header class="toolbar">
+      <div class="tool-group doc-group">
+        <button type="button" id="home" class="tool" aria-label="Home" title="Home">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8.7 10 3.4l6.5 5.3v7.3a.8.8 0 0 1-.8.8h-3.5v-4.6H7.8v4.6H4.3a.8.8 0 0 1-.8-.8z"/></svg>
+        </button>
+        <h1 id="document-title"></h1>
+      </div>
+
+      <div class="tool-group size-group">
+        <label class="page-jump">
+          <input id="page-input" inputmode="numeric" autocomplete="off" aria-label="Page number" value="1">
+          <span id="page-count"></span>
+        </label>
+        <span class="divider" aria-hidden="true"></span>
+        <button type="button" id="size-down" class="tool">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11"/></svg>
+        </button>
+        <select id="size-select"></select>
+        <button type="button" id="size-up" class="tool">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11M10 4.5v11"/></svg>
+        </button>
+      </div>
+
+      <div class="look-group">
+        <div class="tool-group view-group">
+          <div class="segmented" role="group" aria-label="View">
+            <button type="button" id="pdf-view" aria-pressed="true">PDF</button>
+            <button type="button" id="text-view" aria-pressed="false">Text</button>
+          </div>
+          <button type="button" class="tool dark-toggle" aria-label="Dark mode" title="Dark mode" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 11.6A6.8 6.8 0 0 1 8.4 3.5a6.8 6.8 0 1 0 8.1 8.1z"/></svg></button>
+        </div>
+        <div class="tool-group swatches" id="background-options" role="group" aria-label="Background colour">
+          <button type="button" data-theme="neutral" aria-label="Neutral" title="Neutral" aria-pressed="true"></button>
+          <button type="button" data-theme="white" aria-label="White" title="White" aria-pressed="false"></button>
+          <button type="button" data-theme="cream" aria-label="Cream" title="Cream" aria-pressed="false"></button>
+          <button type="button" data-theme="sage" aria-label="Sage" title="Sage" aria-pressed="false"></button>
+          <button type="button" data-theme="blue" aria-label="Blue" title="Blue" aria-pressed="false"></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="stage" id="stage" tabindex="0" role="region" aria-labelledby="document-title">
+      <div id="pages" class="pages"></div>
+      <div id="text-pages" class="text-pages" hidden></div>
+    </div>
+  </main>
+
+  <p id="status" class="status" role="status" hidden></p>
+  <div class="text-measure" aria-hidden="true"></div>
+</body>
+</html>

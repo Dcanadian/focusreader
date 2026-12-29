@@ -1,0 +1,4 @@
+node_modules/
+site/vendor/
+*.pdf
+.DS_Store
