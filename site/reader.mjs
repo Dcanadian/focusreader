@@ -56,6 +56,7 @@ const sizes = {
 let current;
 let opening;
 let view = innerWidth <= 700 ? 'text' : 'pdf';
+let chosenView = view;
 
 function showStatus(message, timeout) {
   clearTimeout(showStatus.timer);
@@ -171,7 +172,7 @@ function installLayoutFocus(session, page, regions, groups) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'focus-target';
-    button.setAttribute('aria-label', `Paragraph ${index + 1}. ${region.text.slice(0, 110)}`);
+    button.setAttribute('aria-label', session.garbled ? `Paragraph ${index + 1}` : `Paragraph ${index + 1}. ${region.text.slice(0, 110)}`);
     button.setAttribute('aria-pressed', 'false');
     box(button, region.x, region.y, region.right - region.x, region.bottom - region.y);
     button.addEventListener('click', event => {
@@ -935,7 +936,12 @@ function showDocument(session, name, firstSize) {
   sizes.pdf.fit = 'width';
   welcome.hidden = true;
   reader.hidden = false;
-  setView(view, false);
+  // Garbled text would be wrong in Text view or when copied, so only the page itself is offered.
+  stage.classList.toggle('is-garbled', session.garbled);
+  textViewButton.disabled = session.garbled;
+  textViewButton.title = session.garbled ? 'Not available: the text inside this PDF is garbled' : '';
+  setView(session.garbled ? 'pdf' : chosenView, false);
+  if (session.garbled) showStatus('The text inside this PDF is garbled, so it opens in PDF view only.', 6000);
   stage.focus({ preventScroll: true });
 }
 
@@ -972,13 +978,7 @@ async function openFile(file) {
       showStatus(`This PDF has ${numPages} pages. The limit is ${MAX_PAGES}.`, 7000);
       return;
     }
-    if (await isGarbled(session.pdf, OPS)) {
-      session.task.destroy().catch(() => {});
-      if (opening !== session) return;
-      opening = null;
-      showStatus('The text inside this PDF is garbled, so it can’t be opened here. Try exporting it again.', 9000);
-      return;
-    }
+    session.garbled = await isGarbled(session.pdf, OPS);
     const firstPage = await session.pdf.getPage(1);
     if (opening !== session) {
       session.task.destroy().catch(() => {});
@@ -1047,8 +1047,13 @@ $('#home').addEventListener('click', () => {
   closeDocument();
   openButton.focus({ preventScroll: true, focusVisible: false });
 });
-pdfViewButton.addEventListener('click', () => view !== 'pdf' && setView('pdf'));
-textViewButton.addEventListener('click', () => view !== 'text' && setView('text'));
+for (const [button, name] of [[pdfViewButton, 'pdf'], [textViewButton, 'text']]) {
+  button.addEventListener('click', () => {
+    if (view === name) return;
+    chosenView = name;
+    setView(name);
+  });
+}
 pageInput.addEventListener('focus', () => pageInput.select());
 pageInput.addEventListener('change', goToPage);
 pageInput.addEventListener('blur', updatePageNumber);
@@ -1170,6 +1175,7 @@ stage.addEventListener('mousedown', event => {
   event.preventDefault();
   if (document.activeElement !== stage) stage.focus({ preventScroll: true });
   document.getSelection().removeAllRanges();
+  if (current.garbled) return;
   const block = blockAt(event);
   if (!block || (current.focus && current.focus.key !== blockKey(block.page, block.index))) return;
   const start = caretFor(event, block);

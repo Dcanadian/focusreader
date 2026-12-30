@@ -198,6 +198,7 @@ button { cursor: pointer; touch-action: manipulation; }
   font-weight: 550;
   transition: background 140ms, color 140ms;
 }
+.segmented button:disabled { opacity: .4; cursor: not-allowed; }
 .segmented button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgb(var(--tint) / 0.15); }
 
 .swatches { gap: 0; }
@@ -276,7 +277,8 @@ button { cursor: pointer; touch-action: manipulation; }
 .pdf-surface .textLayer { z-index: 1; }
 .pdf-surface .textLayer ::selection, .text-paragraph::selection { background: #7fa7e066; }
 
-/* Only the focused paragraph's text can be selected. */
+/* Only the focused paragraph's text can be selected, and none of it when garbled. */
+.is-garbled .paragraph > span,
 .pages.is-focused .paragraph:not(.is-active) > span,
 .text-pages.is-focused .text-paragraph:not(.is-active) {
   -webkit-user-select: none;

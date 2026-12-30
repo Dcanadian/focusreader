@@ -1,6 +1,6 @@
 // Some PDFs look right but carry the wrong text underneath. Often, joined letters such as
 // "ti" are labelled with an unrelated character, so "question" reads as "ques0on".
-// This finds them so they can be refused.
+// This finds them so their text is not offered for reading or copying.
 
 // One digit or symbol in the middle of a lowercase word.
 const ODD_WORD = /(?<=\p{Ll}{2})[^\p{L}\p{M}\s@_\-\u00ad–—/&+=’'.,](?=\p{Ll}{2})/gu;
