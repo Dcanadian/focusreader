@@ -1,7 +1,7 @@
 // Mouse text selection for PDF pages. A PDF's text is many separately placed pieces, and
 // browsers jump to unrelated ones when a drag crosses a gap. This follows the lines and
 // paragraphs found in the page instead.
-import { joinLines } from './paragraphs.mjs';
+import { joinLines, showBullets } from './paragraphs.mjs';
 
 const pieces = new WeakMap();
 
@@ -121,5 +121,5 @@ export function selectedText(root) {
       .reduce((all, line) => all ? joinLines(all.trimEnd(), line.trimStart()) : line, '');
     if (text) paragraphs.push(text);
   }
-  return paragraphs.join('\n\n');
+  return showBullets(paragraphs.join('\n\n'));
 }
