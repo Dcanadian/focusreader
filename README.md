@@ -12,7 +12,7 @@ Open a local PDF and tap a paragraph to dim everything around it. Tap it again, 
 
 ## Dark mode
 
-The moon button switches dark mode on and off. Light pages are inverted, photos keep their colours, and pages that are already dark are left alone. White scans and diagrams are inverted with the page.
+Dark mode follows the device setting until you press the moon button. Light pages are inverted, photos keep their colours, and pages that are already dark are left alone. White scans and diagrams are inverted with the page.
 
 The background colour, dark mode and text size are remembered in the browser. PDFs are not stored.
 
@@ -36,7 +36,7 @@ The reader uses embedded PDF text and estimates paragraph boundaries from line p
 
 Scanned pages are read with on-device text recognition (Tesseract, English). The engine is about 7 MB and is fetched from the site itself the first time a scan needs it. Handwriting and decorative fonts may not be recognised.
 
-Pages without text are marked “No text detected” and do not respond to taps. A PDF with no readable text on any page is not opened. Open an unlocked copy of a password-protected PDF. PDFs can have up to 100 pages and be up to 50 MB.
+Pages without text are marked “No text detected” and do not respond to taps. A PDF with no readable text on any page is not opened. Open an unlocked copy of a password-protected PDF. PDFs whose hidden text does not match what the page shows are refused as garbled. PDFs can have up to 100 pages and be up to 50 MB.
 
 ## Publishing
 

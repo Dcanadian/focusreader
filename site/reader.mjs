@@ -1,4 +1,5 @@
 import { getDocument, GlobalWorkerOptions, OPS, TextLayer } from './vendor/build/pdf.min.mjs';
+import { isGarbled } from './garbled.mjs';
 import { findParagraphs } from './paragraphs.mjs';
 import { createRecogniser } from './ocr.mjs';
 import { caretAt, groupText, nearestRegion, select, selectedText, selectRegion, selectWord } from './selection.mjs';
@@ -971,6 +972,13 @@ async function openFile(file) {
       showStatus(`This PDF has ${numPages} pages. The limit is ${MAX_PAGES}.`, 7000);
       return;
     }
+    if (await isGarbled(session.pdf, OPS)) {
+      session.task.destroy().catch(() => {});
+      if (opening !== session) return;
+      opening = null;
+      showStatus('The text inside this PDF is garbled, so it can’t be opened here. Try exporting it again.', 9000);
+      return;
+    }
     const firstPage = await session.pdf.getPage(1);
     if (opening !== session) {
       session.task.destroy().catch(() => {});
@@ -1011,7 +1019,11 @@ function setDark(dark) {
     else page.photos?.replaceChildren();
   }
 }
-setDark(Boolean(saved.dark));
+const deviceDark = matchMedia('(prefers-color-scheme: dark)');
+setDark(saved.dark ?? deviceDark.matches);
+deviceDark.addEventListener('change', () => {
+  if (saved.dark === undefined) setDark(deviceDark.matches);
+});
 for (const button of darkToggles) {
   button.addEventListener('click', () => {
     setDark(!isDark());
